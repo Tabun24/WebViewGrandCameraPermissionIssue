@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebView Permissions API Bug Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .bug-description {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .log {
+            max-height: 300px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #007bff;
+        }
+        h1 {
+            color: #333;
+        }
+        h2 {
+            color: #555;
+            margin-top: 30px;
+        }
+        code {
+            background-color: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐛 Android WebView Permissions API Bug Test</h1>
+
+    <div class="section bug-description">
+        <h2>Bug Description</h2>
+        <p><strong>Issue:</strong> In Android WebView, <code>navigator.permissions.query()</code> does NOT reflect the permission state after <code>PermissionRequest.grant()</code> is called in native code.</p>
+
+        <p><strong>Expected Behavior:</strong></p>
+        <ol>
+            <li>JavaScript calls <code>getUserMedia()</code></li>
+            <li>Android shows permission dialog</li>
+            <li>User grants permission</li>
+            <li><code>navigator.permissions.query({name: 'camera'})</code> should return <code>state: 'granted'</code></li>
+        </ol>
+
+        <p><strong>Actual Behavior in WebView:</strong></p>
+        <ol>
+            <li>JavaScript calls <code>getUserMedia()</code></li>
+            <li>Android shows permission dialog</li>
+            <li>User grants permission</li>
+            <li><code>navigator.permissions.query({name: 'camera'})</code> still returns <code>state: 'prompt'</code> ❌</li>
+            <li>But <code>getUserMedia()</code> itself works! (contradiction)</li>
+        </ol>
+
+        <p><strong>Impact:</strong> Web applications that check permission state before using camera/microphone fail to work in WebView, even though permissions are granted.</p>
+    </div>
+
+    <div class="section">
+        <h2>Test Steps</h2>
+        <p>Follow these steps to reproduce the bug:</p>
+
+        <h3>Step 1: Check Initial Permission State</h3>
+        <button onclick="checkPermissionState()">Check Camera Permission State</button>
+        <div id="permissionResult"></div>
+
+        <h3>Step 2: Request Camera Access</h3>
+        <p>This will trigger the Android permission dialog. <strong>Grant</strong> the permission when prompted.</p>
+        <button onclick="requestCameraAccess()">Request Camera Access (getUserMedia)</button>
+        <div id="cameraAccessResult"></div>
+
+        <h3>Step 3: Check Permission State Again</h3>
+        <p><strong>Expected:</strong> Should return <code>state: 'granted'</code> after granting in Step 2</p>
+        <p><strong>In WebView Bug:</strong> Still returns <code>state: 'prompt'</code> ❌</p>
+        <button onclick="recheckPermissionState()">Re-check Camera Permission State</button>
+        <div id="recheckPermissionResult"></div>
+
+        <h3>Step 4: Try getUserMedia Again</h3>
+        <p>This demonstrates the contradiction: getUserMedia works (no permission dialog), but Permissions API says it's not granted!</p>
+        <button onclick="requestCameraAccessAgain()">Request Camera Access Again</button>
+        <div id="cameraAccessAgainResult"></div>
+    </div>
+
+    <div class="section">
+        <h2>Test Results & Logs</h2>
+        <button onclick="clearLog()">Clear Log</button>
+        <button onclick="runFullTest()">🚀 Run Full Automated Test</button>
+        <div id="log" class="log"></div>
+    </div>
+
+    <div class="section">
+        <h2>Browser Comparison</h2>
+        <p id="browserInfo"></p>
+        <p><strong>Test this page in:</strong></p>
+        <ul>
+            <li>✅ Chrome browser (desktop/mobile) - works correctly</li>
+            <li>❌ Android WebView - shows the bug</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>Report This Bug</h2>
+        <p>If you can reproduce this bug, please report it to:</p>
+        <ul>
+            <li><strong>Chromium Bug Tracker:</strong> <a href="https://bugs.chromium.org/p/chromium/issues/list" target="_blank">bugs.chromium.org</a></li>
+            <li><strong>Component:</strong> Mobile > WebView > WebView-Permissions</li>
+        </ul>
+        <button onclick="copyBugReport()">📋 Copy Bug Report Template</button>
+    </div>
+
+    <script>
+        const logDiv = document.getElementById('log');
+
+        function log(message, type = 'info') {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+
+        function showResult(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `result ${type}`;
+            element.innerHTML = message;
+        }
+
+        async function checkPermissionState() {
+            log('Checking camera permission state...');
+
+            if (!navigator.permissions || !navigator.permissions.query) {
+                showResult('permissionResult',
+                    '❌ navigator.permissions API not supported', 'error');
+                log('ERROR: Permissions API not supported');
+                return;
+            }
+
+            try {
+                const result = await navigator.permissions.query({ name: 'camera' });
+                const state = result.state;
+
+                log(`Camera permission state: ${state}`);
+
+                let message = `<strong>Permission State:</strong> <code>${state}</code>`;
+                let type = 'info';
+
+                if (state === 'granted') {
+                    message += '<br>✅ Permission is GRANTED';
+                    type = 'success';
+                } else if (state === 'denied') {
+                    message += '<br>❌ Permission is DENIED';
+                    type = 'error';
+                } else {
+                    message += '<br>⚠️ Permission state is PROMPT (not decided)';
+                    type = 'warning';
+                }
+
+                showResult('permissionResult', message, type);
+            } catch (error) {
+                log(`ERROR checking permissions: ${error.message}`);
+                showResult('permissionResult',
+                    `❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function recheckPermissionState() {
+            log('Re-checking camera permission state...');
+
+            if (!navigator.permissions || !navigator.permissions.query) {
+                showResult('recheckPermissionResult',
+                    '❌ navigator.permissions API not supported', 'error');
+                log('ERROR: Permissions API not supported');
+                return;
+            }
+
+            try {
+                const result = await navigator.permissions.query({ name: 'camera' });
+                const state = result.state;
+
+                log(`Camera permission state: ${state}`);
+
+                let message = `<strong>Permission State:</strong> <code>${state}</code>`;
+                let type = 'info';
+
+                if (state === 'granted') {
+                    message += '<br>✅ Permission is GRANTED';
+                    type = 'success';
+                } else if (state === 'denied') {
+                    message += '<br>❌ Permission is DENIED';
+                    type = 'error';
+                } else {
+                    message += '<br>⚠️ Permission state is PROMPT (not decided)';
+                    type = 'warning';
+                }
+
+                showResult('recheckPermissionResult', message, type);
+            } catch (error) {
+                log(`ERROR checking permissions: ${error.message}`);
+                showResult('recheckPermissionResult',
+                    `❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        let cameraStream = null;
+
+        async function requestCameraAccess() {
+            log('Requesting camera access via getUserMedia()...');
+
+            try {
+                // Request camera access
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: false
+                });
+
+                log('✅ getUserMedia() SUCCESS - Camera access granted!');
+                log(`Camera stream active: ${cameraStream.active}`);
+                log(`Video tracks: ${cameraStream.getVideoTracks().length}`);
+
+                showResult('cameraAccessResult',
+                    '✅ <strong>SUCCESS!</strong> Camera access granted via getUserMedia()<br>' +
+                    '<small>Stream is active. Permission was granted.</small><br>' +
+                    '<strong>Now check permission state again to see the bug!</strong>',
+                    'success');
+
+                // Stop the camera after a moment
+                setTimeout(() => {
+                    if (cameraStream) {
+                        cameraStream.getTracks().forEach(track => {
+                            track.stop();
+                            log('Camera stream stopped');
+                        });
+                    }
+                }, 2000);
+
+            } catch (error) {
+                log(`❌ getUserMedia() FAILED: ${error.name} - ${error.message}`);
+
+                let message = `❌ <strong>Error:</strong> ${error.name}<br>`;
+
+                if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+                    message += 'User denied camera permission';
+                } else if (error.name === 'NotFoundError') {
+                    message += 'No camera device found';
+                } else {
+                    message += error.message;
+                }
+
+                showResult('cameraAccessResult', message, 'error');
+            }
+        }
+
+        async function requestCameraAccessAgain() {
+            log('Requesting camera access via getUserMedia() again...');
+
+            try {
+                // Request camera access
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: false
+                });
+
+                log('✅ getUserMedia() SUCCESS - Camera access granted!');
+                log(`Camera stream active: ${cameraStream.active}`);
+                log(`Video tracks: ${cameraStream.getVideoTracks().length}`);
+
+                showResult('cameraAccessAgainResult',
+                    '✅ <strong>SUCCESS!</strong> Camera access granted via getUserMedia()<br>' +
+                    '<small>Stream is active. Permission was granted.</small><br>' +
+                    '<strong>Notice: No permission dialog! This proves permission IS granted.</strong>',
+                    'success');
+
+                // Stop the camera after a moment
+                setTimeout(() => {
+                    if (cameraStream) {
+                        cameraStream.getTracks().forEach(track => {
+                            track.stop();
+                            log('Camera stream stopped');
+                        });
+                    }
+                }, 2000);
+
+            } catch (error) {
+                log(`❌ getUserMedia() FAILED: ${error.name} - ${error.message}`);
+
+                let message = `❌ <strong>Error:</strong> ${error.name}<br>`;
+
+                if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+                    message += 'User denied camera permission';
+                } else if (error.name === 'NotFoundError') {
+                    message += 'No camera device found';
+                } else {
+                    message += error.message;
+                }
+
+                showResult('cameraAccessAgainResult', message, 'error');
+            }
+        }
+
+        async function runFullTest() {
+            log('=== Starting Full Automated Test ===');
+            clearLog();
+
+            // Step 1: Initial check
+            log('STEP 1: Checking initial permission state');
+            await checkPermissionState();
+            await sleep(1000);
+
+            // Step 2: Request permission
+            log('STEP 2: Requesting camera access (will show permission dialog)');
+            await requestCameraAccess();
+            await sleep(3000);
+
+            // Step 3: Check again (THIS IS WHERE THE BUG SHOWS)
+            log('STEP 3: Re-checking permission state after granting');
+            log('⚠️ IN WEBVIEW BUG: This should be "granted" but will be "prompt"');
+            await checkPermissionState();
+            await sleep(1000);
+
+            // Step 4: Try getUserMedia again (proves permission IS granted)
+            log('STEP 4: Trying getUserMedia again (should work without dialog)');
+            await requestCameraAccess();
+
+            log('=== Test Complete ===');
+            log('');
+            log('🐛 BUG SUMMARY:');
+            log('If Step 3 shows state="prompt" but Step 4 works without dialog,');
+            log('then you have reproduced the WebView Permissions API bug!');
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function clearLog() {
+            logDiv.innerHTML = '';
+        }
+
+        function copyBugReport() {
+            const report = `
+Android WebView Permissions API Bug Report
+
+Title: navigator.permissions.query() doesn't reflect state after PermissionRequest.grant()
+
+Description:
+Android WebView's Permissions API (navigator.permissions.query) does not reflect
+the permission state after granting via PermissionRequest.grant() in
+WebChromeClient.onPermissionRequest().
+
+Steps to Reproduce:
+1. Load a web page in Android WebView
+2. JavaScript calls: navigator.permissions.query({ name: 'camera' })
+   Result: { state: 'prompt' }
+3. JavaScript calls: navigator.mediaDevices.getUserMedia({ video: true })
+4. Android shows permission dialog, user grants permission
+5. getUserMedia() succeeds (camera works)
+6. JavaScript calls: navigator.permissions.query({ name: 'camera' }) again
+   Expected: { state: 'granted' }
+   Actual: { state: 'prompt' } ❌
+
+Expected Result:
+After granting permission in step 4, navigator.permissions.query() should
+return { state: 'granted' }
+
+Actual Result:
+navigator.permissions.query() still returns { state: 'prompt' } even though
+getUserMedia() works correctly without showing the permission dialog again.
+
+Impact:
+Web applications that check permission state before using camera/microphone
+(e.g., SAP BarcodeScanner, QR code scanners) fail to work in WebView because
+they think permission is not granted.
+
+Affected Versions:
+All Android WebView versions tested (Android 7+)
+
+Note:
+Chrome browser (both desktop and mobile) works correctly. Only WebView is affected.
+
+Test Case:
+[Attach this HTML file or link to it]
+
+Browser Info:
+${navigator.userAgent}
+`.trim();
+
+            navigator.clipboard.writeText(report).then(() => {
+                alert('Bug report copied to clipboard! Paste it into Chromium bug tracker.');
+                log('Bug report copied to clipboard');
+            }).catch(err => {
+                alert('Copy failed. Please select and copy manually.');
+                console.error('Copy failed:', err);
+            });
+        }
+
+        // Detect browser/WebView
+        window.addEventListener('DOMContentLoaded', () => {
+            const ua = navigator.userAgent;
+            const isWebView = /wv|Android.*Version\//i.test(ua);
+            const isChrome = /Chrome/i.test(ua) && !isWebView;
+
+            let browserInfo = `<strong>User Agent:</strong> <code style="font-size: 11px; word-break: break-all;">${ua}</code><br>`;
+
+            if (isWebView) {
+                browserInfo += '<br>🔍 <strong>Detected: Android WebView</strong> - You should be able to reproduce the bug here!';
+            } else if (isChrome) {
+                browserInfo += '<br>🔍 <strong>Detected: Chrome Browser</strong> - This should work correctly (no bug).';
+            } else {
+                browserInfo += '<br>🔍 <strong>Detected: Other Browser</strong>';
+            }
+
+            document.getElementById('browserInfo').innerHTML = browserInfo;
+
+            log('Page loaded and ready for testing');
+            log(`Environment: ${isWebView ? 'Android WebView' : isChrome ? 'Chrome Browser' : 'Other'}`);
+        });
+    </script>
+</body>
+</html>
