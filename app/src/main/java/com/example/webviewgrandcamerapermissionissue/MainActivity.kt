@@ -34,6 +34,10 @@ class MainActivity : ComponentActivity() {
                         onTestBugClick = {
                             // Launch WebView test activity
                             startActivity(Intent(this, WebViewTestActivity::class.java))
+                        },
+                        onSapBarcodeClick = {
+                            // Launch SAP Barcode Scanner activity
+                            startActivity(Intent(this, SapBarcodeActivity::class.java))
                         }
                     )
                 }
@@ -43,7 +47,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MainScreen(modifier: Modifier = Modifier, onTestBugClick: () -> Unit) {
+fun MainScreen(modifier: Modifier = Modifier, onTestBugClick: () -> Unit, onSapBarcodeClick: () -> Unit) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -71,6 +75,12 @@ fun MainScreen(modifier: Modifier = Modifier, onTestBugClick: () -> Unit) {
 
         Button(onClick = onTestBugClick) {
             Text("Test WebView Permissions Bug")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = onSapBarcodeClick) {
+            Text("Open SAP UI5 Barcode Scanner")
         }
 
         Spacer(modifier = Modifier.height(16.dp))

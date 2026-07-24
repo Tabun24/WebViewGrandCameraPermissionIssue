@@ -5,6 +5,7 @@
 	<!-- Camera permission required for WebView getUserMedia() -->
 	<uses-permission android:name="android.permission.CAMERA" />
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<uses-permission android:name="android.permission.INTERNET" />
 
 	<uses-feature android:name="android.hardware.camera" android:required="false" />
 	<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -35,6 +36,12 @@
 		<activity
 			android:name=".WebViewTestActivity"
 			android:label="WebView Permissions Test"
+			android:theme="@style/Theme.WebViewGrandCameraPermissionIssue" />
+
+		<!-- SAP UI5 Barcode Scanner activity -->
+		<activity
+			android:name=".SapBarcodeActivity"
+			android:label="SAP UI5 Barcode Scanner"
 			android:theme="@style/Theme.WebViewGrandCameraPermissionIssue" />
 	</application>
 
